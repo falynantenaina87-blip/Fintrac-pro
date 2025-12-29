@@ -1,56 +1,63 @@
 
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI } from "@google/genai";
 import { Transaction, Budget, FinancialProject } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+// Helper to get fresh AI instance
+const getAI = () => new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
 
 export const getFinancialAdvice = async (
   transactions: Transaction[],
   budgets: Budget[],
   projects: FinancialProject[]
 ) => {
+  const ai = getAI();
   const context = `
     Données financières actuelles :
-    Transactions récentes : ${JSON.stringify(transactions.slice(0, 5))}
-    Budgets définis : ${JSON.stringify(budgets)}
-    Projets en cours : ${JSON.stringify(projects)}
+    Nombre de transactions : ${transactions.length}
+    Budgets définis : ${budgets.filter(b => b.limit > 0).length}
+    Projets en cours : ${projects.length}
+    Dernières transactions : ${JSON.stringify(transactions.slice(0, 5))}
   `;
 
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Analyse ces données financières et donne 3 conseils concrets pour améliorer la santé financière de l'utilisateur. Réponds en français de manière concise et encourageante. Context: ${context}`,
+      contents: `Tu es un coach financier expert. Analyse ces données et donne 3 conseils concrets en français (court, max 200 mots). Context: ${context}`,
     });
     return response.text;
   } catch (error) {
     console.error("Error fetching Gemini advice:", error);
-    return "Désolé, je ne peux pas analyser vos données pour le moment.";
+    return "Je n'ai pas pu analyser vos données. Vérifiez votre connexion ou essayez plus tard.";
   }
 };
 
 export const explainFinancialData = async (title: string, data: any) => {
+  const ai = getAI();
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
-      contents: `Explique de manière pédagogique ce graphique/résultat intitulé "${title}". Voici les données : ${JSON.stringify(data)}. Donne une interprétation simple et un conseil actionnable en 2-3 phrases maximum. Réponds en français.`,
+      contents: `Explique ce résultat financier "${title}" de manière simple. Données : ${JSON.stringify(data)}. Réponds en 2 phrases max en français.`,
     });
     return response.text;
   } catch (error) {
-    return "L'IA n'a pas pu générer d'explication pour le moment.";
+    console.error("Explanation error:", error);
+    return "Analyse indisponible.";
   }
 };
 
 export const solveFinancialQuery = async (query: string) => {
+  const ai = getAI();
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
       contents: query,
       config: {
-        systemInstruction: "Tu es un expert en finance personnelle. Aide l'utilisateur avec ses calculs, ses stratégies d'épargne ou ses questions sur les investissements.",
+        systemInstruction: "Tu es un assistant expert en finance personnelle. Réponds de façon précise, pédagogue et encourageante en français.",
       }
     });
     return response.text;
   } catch (error) {
-    return "Erreur lors de la consultation de l'expert IA.";
+    console.error("Query error:", error);
+    return "Désolé, je rencontre une difficulté technique pour répondre.";
   }
 };
